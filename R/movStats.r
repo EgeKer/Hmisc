@@ -83,8 +83,8 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
   pr      <- match.arg(pr)
   
   # BEGIN ADDED: Validate rho
-  if(!is.null(rho) || length(rho) != 1L || ! is.numeric(rho) || ! is.finite(rho) || # Require one finite numeric value
-     rho <= 0 || rho >= 1) # Require a positive overlap fraction below one
+  if(!is.null(rho) && (length(rho) != 1L || ! is.numeric(rho) || ! is.finite(rho) || # Require one finite numeric value
+     rho <= 0 || rho >= 1)) # Require a positive overlap fraction below one
     stop('rho must be a single number strictly between 0 and 1') # Reject invalid overlap settings
   # END ADDED
   
