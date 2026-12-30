@@ -108,7 +108,7 @@ cut2 <- function(x, cuts, m=150, g, levels.mean=FALSE, digits, minmax=TRUE,
                  '\nUpper endpoints:',
                  paste(format(up,digits=12),collapse=' ')))
 
-    y <- structure(y, class='factor', levels=labs)
+    y <- structure(as.integer(y), class='factor', levels=labs)
   } else {
     if(minmax) {
       r <- range(x, na.rm=TRUE)
@@ -150,7 +150,7 @@ cut2 <- function(x, cuts, m=150, g, levels.mean=FALSE, digits, minmax=TRUE,
   y
 }
 
-cutGn <- function(x, m, what=c('mean', 'factor', 'summary', 'cuts', 'function'),
+cutGn <- function(x, m, what=c('mean', 'min', 'factor', 'summary', 'cuts', 'function'),
                   rcode=FALSE) {
   what  <- match.arg(what) 
   notna <- which(! is.na(x))
@@ -158,8 +158,9 @@ cutGn <- function(x, m, what=c('mean', 'factor', 'summary', 'cuts', 'function'),
   n <- length(y)
   if(n <= m) stop('number of non-NA observations must exceed m')
   # Create a group for every m observations in ascending order
-  io <- order(y)
+  io <- order(y, method='radix')
   s  <- y[io]
+  storage.mode(s) <- 'double'
   ie <- 0
   g  <- 0
   G  <- rep(0L, n)
@@ -200,38 +201,51 @@ cutGn <- function(x, m, what=c('mean', 'factor', 'summary', 'cuts', 'function'),
   }
   }   # end if(rcode)
   else {
-    storage.mode(s) <- 'double'
     G <- .Fortran(F_cutgn, s, n, as.integer(m), G=G)$G
   }
 
-  # Put data in original x order
-  j <- order(io)
-  s <- s[j]
-  G <- G[j]
+  # G is in sorted order, and each group is a contiguous run of s.
+  # Get group statistics from the run boundaries instead of tapply.
+  ng   <- G[n]
+  cnt  <- tabulate(G, ng)                # size of each group
+  ge   <- cumsum(cnt)                    # last position of each group in s
+  gs   <- ge - cnt + 1L                  # first position of each group in s
+  ymin <- s[gs]
+  ymax <- s[ge]
 
-  g <- max(G)
-  if(what %in% c('mean', 'function')) {
-    smean    <- tapply(s, G, mean)
-    x[notna] <- smean[G]
-    if(what == 'mean') return(x)
-  }
-
-  # For each group get min and max original y
-  ymin  <- tapply(s, G, min)
-  ymax  <- tapply(s, G, max)
-
-  if(what == 'cuts') return(unique(c(ymin, max(ymax))))
+  if(what == 'cuts') return(unique(c(ymin, ymax[ng])))
 
   if(what == 'summary') {
-    count <- tapply(s, G, length)
-    return(cbind(min=ymin, max=ymax, n=count))
+    names(ymin) <- names(ymax) <- names(cnt) <- 1 : ng
+    return(cbind(min=ymin, max=ymax, n=cnt))
+  }
+
+  # Put group numbers in original order of non-NA x (inverse permutation;
+  # avoids a second sort)
+  Go     <- integer(n)
+  Go[io] <- G
+
+  if(what == 'min') {
+    x[notna] <- ymin[Go]
+    return(x)
+  }
+
+  if(what %in% c('mean', 'function')) {
+    smean    <- as.vector(rowsum(s, G, reorder=FALSE)) / cnt
+    x[notna] <- smean[Go]
+    if(what == 'mean') return(x)
   }
 
   # Create factor variable with character string interval labels
   # When an interval is a point just use the point
   lev <- ifelse(ymin == ymax, format(ymin),
                 paste0('[', format(ymin), ',', format(ymax), ']'))
-  if(what == 'factor') return(factor(G, 1 : max(G), lev))
+  if(what == 'factor') {
+    # Keep NAs in their original positions
+    Gx        <- rep(NA_integer_, length(x))
+    Gx[notna] <- Go
+    return(factor(Gx, 1 : ng, lev))
+  }
 
   h <- function(x, lower, upper, means, levels, what) {
     what <- match.arg(what)

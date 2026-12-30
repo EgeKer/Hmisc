@@ -1,6 +1,6 @@
 Package: Hmisc
-Version: 5.3-1
-Date: 2026-10-04
+Version: 5.3-3
+Date: 2026-12-24
 Title: Harrell Miscellaneous
 Authors@R:
     c(person(given   = "Frank E",
@@ -16,7 +16,7 @@ Authors@R:
 			       family  = "Dupont",
 						 role    = "ctb") )
 Depends: R (>= 4.2.0)
-Imports: methods, ggplot2, cluster, rpart, nnet, foreign, gtable, grid, gridExtra, data.table, htmlTable (>= 1.11.0), viridisLite, htmltools, base64enc, colorspace, rmarkdown, knitr, Formula
+Imports: methods, codetools, ggplot2, cluster, rpart, nnet, foreign, gtable, grid, gridExtra, data.table, htmlTable (>= 1.11.0), viridisLite, htmltools, base64enc, colorspace, rmarkdown, knitr, Formula
 Suggests: survival, qreport, acepack, chron, rms, mice, rstudioapi, tables, plotly (>= 4.5.6), rlang, VGAM, leaps, pcaPP, digest, parallel, polspline, abind, kableExtra, rio, lattice, latticeExtra, gt, sparkline, jsonlite, htmlwidgets, qs2, getPass, keyring, safer, htm2txt, boot
 Description: Contains many functions useful for data
 	analysis, high-level graphics, utility operations, functions for
@@ -28,4 +28,4 @@ License: GPL (>= 2)
 LazyLoad: Yes
 URL: https://hbiostat.org/R/Hmisc/
 Encoding: UTF-8
-Config/roxygen2/version: 8.1.0
+Config/roxygen2/version: 8.1.2
