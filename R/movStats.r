@@ -61,7 +61,7 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
                      times=NULL, tunits='year',
                      msmooth=c('smoothed', 'raw', 'both'),
                      tsmooth=c('supsmu', 'lowess'),
-                     bass=8, span=0.1, maxdim=6, penalty=NULL,
+                     bass=8, span=1/4, maxdim=6, penalty=NULL,
                      trans=function(x) x, itrans=function(x) x,
                      loess=FALSE,
                      ols=FALSE, qreg=FALSE, lrm=FALSE,
@@ -69,7 +69,7 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
                      lrm_args=NULL, family='logistic',
                      k=5, tau=(1:3)/4, melt=FALSE,
                      data=environment(formula),
-                     pr=c('none', 'kable', 'plain', 'margin'), rho = 0.5) { # ADDED: rho 
+                     pr=c('none', 'kable', 'plain', 'margin'), rho = NULL, supsmu.span = 'cv') { # ADDED: rho and supsmu span selection and defaulting the span selection as CV.
   space   <- match.arg(space)
   msmooth <- match.arg(msmooth)
   movlab  <- 'Moving '
@@ -83,7 +83,7 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
   pr      <- match.arg(pr)
   
   # BEGIN ADDED: Validate rho
-  if(length(rho) != 1L || ! is.numeric(rho) || ! is.finite(rho) || # Require one finite numeric value
+  if(!is.null(rho) || length(rho) != 1L || ! is.numeric(rho) || ! is.finite(rho) || # Require one finite numeric value
      rho <= 0 || rho >= 1) # Require a positive overlap fraction below one
     stop('rho must be a single number strictly between 0 and 1') # Reject invalid overlap settings
   # END ADDED
@@ -226,12 +226,15 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
              y2   <- y2[i]
              xinc <- Xinc
              if(! length(xinc)) {
-               # BEGIN ADDED: xinc definition (FROM: xinc <- max(floor(n / 200.), 1))
-               nw <- 2 * floor(eps) + 1 # Actual number of observations in a full rank window
-               xincmax <- floor((1 - rho) * nw + 1e-6) # Preserve attainable integer steps near rounding boundaries
-               if(xincmax < 1) stop('rho is too large for eps') # At least one rank must separate successive targets
-               xinc <- min(max(floor(n / 200.), 1), xincmax) # Cap the existing automatic increment
+               xinc <- max(floor(n / 200.), 1)
+               # BEGIN ADDED:
+               if(!is.null(rho)){
+                 nw <- 2 * floor(eps) + 1 # Actual number of observations in a full rank window
+                 xincmax <- floor((1 - rho) * nw + 1e-6) # Preserve attainable integer steps near rounding boundaries
+                 if(xincmax < 1) stop('rho is too large for eps') # At least one rank must separate successive targets
+                 xinc <- min(max(floor(n / 200.), 1), xincmax) # Cap the existing automatic increment
                # END ADDED
+               }
                info[by, 'xinc'] <- xinc
                }
              xseq <- seq(nignore, n - nignore + 1, by=xinc)
@@ -278,7 +281,7 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
       for(vv in computed) {
         smoothed <- switch(tsmooth,
                            lowess = lowess(w[, tx], w[[vv]], f   =span),
-                           supsmu = supsmu(w[, tx], w[[vv]], bass=bass, span = span)) #ADDED: span = span. Smoothing span for the supsmu should be predetermined for correlated observation windows. 
+                           supsmu = supsmu(w[, tx], w[[vv]], bass=bass, span = supsmu.span)) #ADDED: span = supsmu.span Smoothing span for the supsmu should be predetermined in case of correlated observations, see: https://search.r-project.org/R/refmans/stats/html/supsmu.html
         if(length(smoothed$x) < 2)
           stop(paste0('Only 1 x point for stratum ', by,
                       ' with ', n,
