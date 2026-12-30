@@ -191,7 +191,7 @@ km.quick <- function(S, times, q, type=c('kaplan-meier', 'fleming-harrington', '
         method = method,
         f = fapprox,
         curtail = c(0, 1),
-        right.slope = m,
+        slope.right = m,
         diagnostics = diagnostics
       )
       
@@ -1032,15 +1032,15 @@ if(FALSE) {
 
 approxExtrap <- function(x, y, xout, method='linear', n=50, rule=2,
                          f=0, ties='ordered', curtail=NULL, na.rm=FALSE, 
-                         right.slope=NULL, diagnostics=FALSE)
+                         slope.right=NULL, diagnostics=FALSE)
 {
   #ADDED BEGIN:
-  if(!is.null(right.slope) &&
-     (!is.numeric(right.slope) ||
-      length(right.slope) != 1L ||
-      is.nan(right.slope) ||
-      (!is.na(right.slope) && !is.finite(right.slope))))
-    stop("right.slope must be NULL, a finite number, or NA_real_")
+  if(!is.null(slope.right) &&
+     (!is.numeric(slope.right) ||
+      length(slope.right) != 1L ||
+      is.nan(slope.right) ||
+      (!is.na(slope.right) && !is.finite(slope.right))))
+    stop("slope.right must be NULL, a finite number, or NA_real_")
   
   #ADDED END
   
@@ -1078,7 +1078,7 @@ approxExtrap <- function(x, y, xout, method='linear', n=50, rule=2,
     stop("NAs not allowed in xout or retained x")
   
   ny <- length(y)
-  left.slope <- used.right.slope <- NA_real_
+  left.slope <- used.slope.right <- NA_real_
   
   if(any(left)) {
     if(ny < 2L)
@@ -1089,23 +1089,23 @@ approxExtrap <- function(x, y, xout, method='linear', n=50, rule=2,
   }
   
   if(any(right)) {
-    if(is.null(right.slope)) {
+    if(is.null(slope.right)) {
       # Existing slope rule and arithmetic.
       if(ny < 2L)
         stop("Default right extrapolation needs two distinct coordinates")
       
-      used.right.slope <-
+      used.slope.right <-
         (y[ny] - y[ny - 1L]) / (x[ny] - x[ny - 1L])
       
       w[right] <- y[ny - 1L] +
-        used.right.slope * (xout[right] - x[ny - 1L])
+        used.slope.right * (xout[right] - x[ny - 1L])
       
     } else {
       # Supplied slope; anchor at the final retained coordinate.
-      used.right.slope <- right.slope
+      used.slope.right <- slope.right
       
       w[right] <- y[ny] +
-        right.slope * (xout[right] - x[ny])
+        slope.right * (xout[right] - x[ny])
     }
   }
   
@@ -1130,7 +1130,7 @@ approxExtrap <- function(x, y, xout, method='linear', n=50, rule=2,
     anchor.y[right] <- y[ny]
     
     slope[left]  <- left.slope
-    slope[right] <- used.right.slope
+    slope[right] <- used.slope.right
     
     dx <- dy.raw <- dy <- numeric(length(xout))
     
