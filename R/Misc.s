@@ -158,7 +158,7 @@ km.quick <- function(S, times, q, type=c('kaplan-meier', 'fleming-harrington', '
       event.gap <- NA_real_
       
       if(event.tail) {
-        j <- tail(which(f$n.event > 0), 2L)
+        j <- utils::tail(which(f$n.event > 0), 2L)
         last <- which.max(f$time)
         tau <- f$time[last]
         last.event <- if(length(j)) f$time[j[length(j)]] else NA_real_
