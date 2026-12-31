@@ -54,6 +54,7 @@
 ##' @param pr defaults to no printing of window information.  Use `pr='plain'` to print in the ordinary way, `pr='kable` to convert the object to `knitr::kable` and print, or `pr='margin'` to convert to `kable` and place in the `Quarto` right margin.  For the latter two `results='asis'` must be in the chunk header.
 ##' @param data data.table or data.frame, default is calling frame
 ##' @return a data table, with attribute `infon` which is a data frame with rows corresponding to strata and columns `N`, `Wmean`, `Wmin`, `Wmax` if `stat` computed `N`.  These summarize the number of observations used in the windows.  If `varyeps=TRUE` there is an additional column `eps` with the computed per-stratum `eps`.  When `space='n'` and `xinc` is not given, the computed `xinc` also appears as a column.  An additional attribute `info` is a `kable` object ready for printing to describe the window characteristics.
+##' @param tail.method method for right-tail extrapolation passed to `km.quick` when computing the default moving survival statistic. Defaults to `"last-points"`, preserving the original extrapolation method. Use `"last-events"` to estimate the slope from the last two distinct event times. Not used by a user-supplied `stat` function.
 ##'
 movStats <- function(formula, stat=NULL, discrete=FALSE,
                      space=c('n', 'x'),
@@ -70,9 +71,10 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
                      lrm_args=NULL, family='logistic',
                      k=5, tau=(1:3)/4, melt=FALSE,
                      data=environment(formula),
-                     pr=c('none', 'kable', 'plain', 'margin'), rho = NULL, supsmu.span = 'cv') { # ADDED: rho and supsmu span selection and defaulting the span selection as CV.
+                     pr=c('none', 'kable', 'plain', 'margin'), rho = NULL, supsmu.span = 'cv', tail.method = c('last-points', 'last-events')) { # ADDED: rho, supsmu span selection and defaulting the span selection as CV, and tail method selection.
   space   <- match.arg(space)
   msmooth <- match.arg(msmooth)
+  tail.method <- match.arg(tail.method) # ADDED
   movlab  <- 'Moving '
   if(discrete) {
     msmooth <- 'raw'
@@ -151,7 +153,7 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
             else if(sec)
               function(y, y2) {
                 # km.quick is in Hmisc
-                z <- c(1. - km.quick(survival::Surv(y, y2), times), length(y))
+                z <- c(1. - km.quick(survival::Surv(y, y2), times, tail.method = tail.method), length(y)) # ADDED: tail method selection
                 names(z) <- c(paste0(movlab, times, '-', tunits), 'N')
                 as.list(z)
               }
