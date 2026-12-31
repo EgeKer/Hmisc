@@ -9,7 +9,7 @@
 \usage{
 approxExtrap(x, y, xout, method = "linear", n = 50, rule = 2,
              f = 0, ties = "ordered", curtail = NULL,
-             na.rm = FALSE, right.slope = NULL,
+             na.rm = FALSE, slope.right = NULL,
              diagnostics = FALSE)
 }
 \arguments{
@@ -29,7 +29,7 @@ approxExtrap(x, y, xout, method = "linear", n = 50, rule = 2,
     set to \code{TRUE} to remove \code{NA}s in \code{x} and
     \code{y} before proceeding
   }
-  \item{right.slope}{
+  \item{slope.right}{
   Optional slope for extrapolation beyond the largest retained \code{x} value. If \code{NULL}, use the slope through 
   the final two retained coordinates. Otherwise, supply one finite numeric value or \code{NA_real_}. 
   A supplied slope is anchored at the final retained coordinate. With \code{NA_real_}, right-side extrapolated values are missing.
