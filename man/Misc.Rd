@@ -358,6 +358,11 @@ xless(x, \dots, title)
   Extrapolation remains linear even when
   \code{method = "constant"} is used for interpolation.
 
+  For right-censored Kaplan--Meier estimation with \code{interval = ">"} and requested \code{times},
+  if the fitted curve already contains the initial time coordinate, the fitted survival estimate at
+  that time is retained instead of inserting an artificial survival estimate of one.
+  This preserves survival decrements at the initial time.
+
   If there are fewer than two distinct event times, the event-based slope is unavailable. For requested
   times beyond the final observed time, the terminal Kaplan--Meier survival estimate is carried forward
   using a slope of zero. This is an additional extrapolation assumption.
@@ -386,14 +391,18 @@ xless(x, \dots, title)
       \code{x.ratio} is the distance beyond the final observed time divided by the gap between the two slope-defining
       event times. It is zero for coordinates within the retained range and \code{NA} otherwise, including left
       extrapolation and unavailable event gaps.
+      Additional columns describe the method used
+      (\code{method.used}), the estimated event-based slope (\code{estimated.event.slope}), and the number of
+      observations (\code{window.n}).
+
+      For right-censored data, the diagnostics also include the number of events (\code{n.events}), the number of
+      distinct fitted event times (\code{n.event.times}), the final observed time in the fitted curve
+      (\code{last.followup}), the duration of right extrapolation (\code{right.duration}), and the number of observations
+      with observed times at or beyond the requested horizon (\code{observed.to.horizon}).
     }
     \item{\code{tail}}{
       A list describing the event-based slope and boundary when \code{tail.method = "last-events"}, 
       even when no requested time requires extrapolation. It is \code{NULL} for \code{"last-points"}.
-    }
-    \item{\code{applied.slope}}{
-      The slope used for right extrapolation. Zero when fewer than two distinct event times
-      are available, otherwise the estimated event-based slope.
     }
   }
 
@@ -401,12 +410,15 @@ xless(x, \dots, title)
   \describe{
     \item{\code{method}}{The selected tail method.}
     \item{\code{status}}{
-      \code{"last_two_event_times"} when two event times are
-      available, or \code{"insufficient_event_times"} otherwise.
-      This indicates slope availability.
+      \code{"last_two_event_times"} when at least two distinct event times are available, or
+      \code{"insufficient_event_times"} otherwise. This indicates slope availability.
     }
     \item{\code{slope}}{
       The event-based slope, or \code{NA} when unavailable.
+    }
+    \item{\code{applied.slope}}{
+     The slope specified for right extrapolation. Zero when fewer than two distinct event times
+     are available, otherwise the estimated event-based slope.
     }
     \item{\code{slope.points}}{
       A data frame with \code{time} and \code{survival} columns

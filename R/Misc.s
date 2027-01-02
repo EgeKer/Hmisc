@@ -152,6 +152,10 @@ km.quick <- function(S, times, q, type=c('kaplan-meier', 'fleming-harrington', '
     if(missing(times)) res <- min(tt[ss <= q])
     else {
       if(interval == '>=') {tt <- f$time; ss <- ss[-length(ss)]}
+      else if(attr(S, 'type') == 'right' && type == 'kaplan-meier' && t0 %in% f$time) {
+        tt <- f$time
+        ss <- f$surv
+      } # ADDED: If there are any ties with the artifical coordinate the kmquick discards the duplicate. This is to use the actual fitted coordinates instead of introducing an artificial one. 
       
       #ADDED BEGIN:
       m <- tail.info <- NULL
