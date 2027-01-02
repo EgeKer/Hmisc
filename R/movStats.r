@@ -54,7 +54,8 @@
 ##' @param pr defaults to no printing of window information.  Use `pr='plain'` to print in the ordinary way, `pr='kable` to convert the object to `knitr::kable` and print, or `pr='margin'` to convert to `kable` and place in the `Quarto` right margin.  For the latter two `results='asis'` must be in the chunk header.
 ##' @param data data.table or data.frame, default is calling frame
 ##' @return a data table, with attribute `infon` which is a data frame with rows corresponding to strata and columns `N`, `Wmean`, `Wmin`, `Wmax` if `stat` computed `N`.  These summarize the number of observations used in the windows.  If `varyeps=TRUE` there is an additional column `eps` with the computed per-stratum `eps`.  When `space='n'` and `xinc` is not given, the computed `xinc` also appears as a column.  An additional attribute `info` is a `kable` object ready for printing to describe the window characteristics.
-##' @param tail.method method for right-tail extrapolation passed to `km.quick` when computing the default moving survival statistic. Defaults to `"last-points"`, preserving the original extrapolation method. Use `"last-events"` to estimate the slope from the last two distinct event times. Not used by a user-supplied `stat` function.
+##' @param tail.method method for right-tail extrapolation passed to `km.quick` when computing the default moving survival statistic. Defaults to `"last-points"`, where the slope is calculated using the last two distinct observations. Use `"last-events"` to estimate the slope from the last two distinct event times.  If fewer than two distinct event times are available, the terminal survival estimate is carried forward. Not used by a user-supplied `stat` function.
+##' @param tail.diagnostics set to `TRUE` to retain window-level extrapolation diagnostics for the default moving survival statistic in an `extrapolation` attribute. These describe the raw survival estimates before smoothing.
 ##'
 movStats <- function(formula, stat=NULL, discrete=FALSE,
                      space=c('n', 'x'),
@@ -71,10 +72,12 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
                      lrm_args=NULL, family='logistic',
                      k=5, tau=(1:3)/4, melt=FALSE,
                      data=environment(formula),
-                     pr=c('none', 'kable', 'plain', 'margin'), rho = NULL, supsmu.span = 'cv', tail.method = c('last-points', 'last-events')) { # ADDED: rho, supsmu span selection and defaulting the span selection as CV, and tail method selection.
+                     pr=c('none', 'kable', 'plain', 'margin'), 
+                     rho = NULL, supsmu.span = 'cv', tail.method = c('last-points', 'last-events'), tail.diagnostics = FALSE) { # ADDED: rho, tail diagnostics, supsmu span selection and defaulting the span selection as CV, and tail method selection.
   space   <- match.arg(space)
   msmooth <- match.arg(msmooth)
   tail.method <- match.arg(tail.method) # ADDED
+  if(!is.logical(tail.diagnostics) || length(tail.diagnostics) != 1L || is.na(tail.diagnostics)) stop("tail.diagnostics must be TRUE or FALSE") # ADDED
   movlab  <- 'Moving '
   if(discrete) {
     msmooth <- 'raw'
@@ -105,6 +108,7 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
   v    <- names(mf)
   Y    <- mf[[1]]
   sec  <- NCOL(Y) == 2
+  if(tail.diagnostics && (!sec || length(stat))) stop("tail.diagnostics requires the default moving survival statistic") # ADDED
   if(sec && ! length(times))
     stop('when dependent variable has two columns you must specify times')
   if(sec && (loess || ols || qreg || lrm || orm))
@@ -153,9 +157,15 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
             else if(sec)
               function(y, y2) {
                 # km.quick is in Hmisc
-                z <- c(1. - km.quick(survival::Surv(y, y2), times, tail.method = tail.method), length(y)) # ADDED: tail method selection
+                km <- km.quick(survival::Surv(y, y2), times, tail.method = tail.method, diagnostics = tail.diagnostics) # ADDED: tail method selection and tail diagnostics (calculationg the km outside of the c() to keep the custom attributes)
+                z <- c(1. - km, length(y)) 
                 names(z) <- c(paste0(movlab, times, '-', tunits), 'N')
-                as.list(z)
+                # BEGIN ADDED:
+                s <- as.list(z)
+                if(tail.diagnostics){ 
+                  s[[".taildiag."]] <- list(attr(km, "extrapolation")$points)}
+                s
+                # END ADDED
               }
              else
               function(y) {
@@ -179,6 +189,7 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
 
   R    <- NULL
   Xinc <- xinc
+  extrapolation <- list() # ADDED
 
   uby  <- if(is.factor(By)) levels(By) else sort(unique(By))
   needxinc <- space == 'n' && ! length(Xinc)
@@ -268,6 +279,41 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
     ## Non-equi join adds observations tx=NA
     m <- m[! is.na(tx), ]
     w <- m[, statx(y, y2, x), by=tx]
+    # ADDED BEGIN:
+    if(tail.diagnostics) {
+      td <- data.table::rbindlist(
+        unname(w[[".taildiag."]]),
+        idcol = "window"
+      )
+
+      # Identify the requested survival horizon
+      data.table::setnames(td, "x", "time")
+
+      # Identify the stratum
+      td[["stratum"]] <- rep(
+        as.character(by), nrow(td)
+      )
+
+      # Original window target
+      td[["target"]] <- w[["tx"]][td[["window"]]]
+
+      # Predictor location on the analysis scale
+      td[["x.analysis"]] <-
+        if(!discrete && space == 'n')
+          w[[".xmean."]][td[["window"]]]
+        else
+          w[["tx"]][td[["window"]]]
+
+      extrapolation[[length(extrapolation) + 1L]] <- td
+
+      # Prevent diagnostics from entering the smoothing loop
+      data.table::set(
+        w,
+        j = ".taildiag.",
+        value = NULL
+      )
+    }
+    # END ADDED
     info[by, 'N'] <- n
     if('N' %in% names(w)) {
       N <- w[, N]
@@ -447,6 +493,8 @@ movStats <- function(formula, stat=NULL, discrete=FALSE,
 
   attr(R, 'infon') <- infon
   attr(R, 'info')  <- info
+  if(tail.diagnostics)
+    attr(R, 'extrapolation') <- data.table::rbindlist(extrapolation)
 
   R
   }

@@ -40,7 +40,8 @@ movStats(
   pr = c("none", "kable", "plain", "margin"),
   rho = NULL,
   supsmu.span = "cv",
-  tail.method = c("last-points", "last-events")
+  tail.method = c("last-points", "last-events"),
+  tail.diagnostics = FALSE
 )
 }
 \arguments{
@@ -114,7 +115,9 @@ movStats(
 
 \item{supsmu.span}{smoothing span passed to \code{supsmu} when \code{tsmooth='supsmu'}. Defaults to \code{"cv"}, preserving adaptive span selection using leave-one-out cross-validation. A positive numeric span not exceeding one specifies fixed-span smoothing. The span refers to the fraction of moving estimates supplied to the smoother. Not used when \code{msmooth='raw'} or \code{tsmooth=lowess}. Overlapping windows share observations, so their moving estimates, including Kaplan-Meier estimates for survival outcomes, are generally dependent. Leaving out one moving estimate does not remove its contributing observations from neighboring windows. Consequently, leave-one-out cross-validation may provide a misleading assessment of smoothing error and affect span selection. The documentation for \code{supsmu} recommends a prespecified positive span when nearby observations exhibit substantial serial correlation. Allowing a fixed span provides an alternative to adaptive span selection.}
 
-\item{tail.method}{method for right-tail extrapolation passed to \code{km.quick} when computing the default moving survival statistic. Defaults to \code{"last-points"}, preserving the original extrapolation method. Use \code{"last-events"} to estimate the slope from the last two distinct event times. Not used by a user-supplied \code{stat} function.}
+\item{tail.method}{method for right-tail extrapolation passed to \code{km.quick} when computing the default moving survival statistic. Defaults to \code{"last-points"}, where the slope is calculated using the last two distinct observations. Use \code{"last-events"} to estimate the slope from the last two distinct event times.  If fewer than two distinct event times are available, the terminal survival estimate is carried forward. Not used by a user-supplied \code{stat} function.}
+
+\item{tail.diagnostics}{set to \code{TRUE} to retain window-level extrapolation diagnostics for the default moving survival statistic in an \code{extrapolation} attribute. These describe the raw survival estimates before smoothing.}
 }
 \value{
 a data table, with attribute \code{infon} which is a data frame with rows corresponding to strata and columns \code{N}, \code{Wmean}, \code{Wmin}, \code{Wmax} if \code{stat} computed \code{N}.  These summarize the number of observations used in the windows.  If \code{varyeps=TRUE} there is an additional column \code{eps} with the computed per-stratum \code{eps}.  When \code{space='n'} and \code{xinc} is not given, the computed \code{xinc} also appears as a column.  An additional attribute \code{info} is a \code{kable} object ready for printing to describe the window characteristics.

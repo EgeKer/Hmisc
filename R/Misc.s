@@ -176,6 +176,7 @@ km.quick <- function(S, times, q, type=c('kaplan-meier', 'fleming-harrington', '
           status = if(length(j) == 2L) "last_two_event_times"
           else "insufficient_event_times",
           slope = m,
+          applied.slope = if (length(j) < 2L) 0 else m,    # Constant extrapolation if less than 2 event times
           slope.points = data.frame(time=f$time[j], survival=f$surv[j]),
           event.gap = event.gap,
           last.event.time = last.event,
@@ -183,6 +184,7 @@ km.quick <- function(S, times, q, type=c('kaplan-meier', 'fleming-harrington', '
           boundary.survival = f$surv[last],
           time.since.last.event = tau - last.event
         )
+        m <- tail.info$applied.slope
       }
       
       a <- approxExtrap(
@@ -197,11 +199,6 @@ km.quick <- function(S, times, q, type=c('kaplan-meier', 'fleming-harrington', '
       
       res <- a$y
       
-      if(event.tail && is.na(m) && any(times > tau))
-        warning(
-          "Right-tail slope unavailable: fewer than two distinct event times",
-          call. = FALSE
-        )
       
       if(diagnostics) {
         d <- a$extrapolation
@@ -212,6 +209,45 @@ km.quick <- function(S, times, q, type=c('kaplan-meier', 'fleming-harrington', '
         if(event.tail && is.finite(event.gap)) {
           ir <- d$side == "right"
           d$x.ratio[ir] <- d$x.distance[ir] / event.gap
+        }
+        
+        # Method actually used at each requested time
+        d$method.used <- rep("none", nrow(d))
+        
+        d$method.used[d$side == "left"] <- "left-extrapolation"
+        
+        d$method.used[d$side == "right"] <- if(event.tail && length(j) < 2L) "constant_fallback"
+        else tail.method
+        
+        # Estimated event-based slope
+        d$estimated.event.slope <- rep(
+          if(event.tail) tail.info$slope else NA_real_,
+          nrow(d)
+        )
+        
+        # Window sample size
+        d$window.n <- rep(nrow(S), nrow(d))
+        
+        # Additional diagnostics for right-censored data
+        if(attr(S, "type") == "right") {
+          
+          d$n.events <- rep(sum(f$n.event), nrow(d))
+          
+          d$n.event.times <- rep(
+            sum(f$n.event > 0), nrow(d)
+          )
+          
+          d$last.followup <- rep(max(f$time), nrow(d))
+          
+          d$right.duration <- pmax(
+            0, d$x - d$last.followup
+          )
+          
+          d$observed.to.horizon <- vapply(
+            d$x,
+            function(t) sum(S[, 1] >= t),
+            numeric(1L)
+          )
         }
         
         attr(res, "extrapolation") <- list(
