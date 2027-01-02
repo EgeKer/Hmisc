@@ -358,9 +358,9 @@ xless(x, \dots, title)
   Extrapolation remains linear even when
   \code{method = "constant"} is used for interpolation.
 
-  If there are fewer than two distinct event times, the event-based slope is unavailable. 
-  Requested values beyond the final observed time are returned as \code{NA}, and a warning is issued if any such values are requested.
-  This policy also applies when the observed survival estimate has already reached zero.
+  If there are fewer than two distinct event times, the event-based slope is unavailable. For requested
+  times beyond the final observed time, the terminal Kaplan--Meier survival estimate is carried forward
+  using a slope of zero. This is an additional extrapolation assumption.
 
   Extrapolated values on either side are clipped to the closed interval [0, 1].
   Clipping does not provide evidence that the extrapolated values are accurate.
@@ -391,6 +391,10 @@ xless(x, \dots, title)
       A list describing the event-based slope and boundary when \code{tail.method = "last-events"}, 
       even when no requested time requires extrapolation. It is \code{NULL} for \code{"last-points"}.
     }
+    \item{\code{applied.slope}}{
+      The slope used for right extrapolation. Zero when fewer than two distinct event times
+      are available, otherwise the estimated event-based slope.
+    }
   }
 
   The \code{tail} list contains:
@@ -399,7 +403,7 @@ xless(x, \dots, title)
     \item{\code{status}}{
       \code{"last_two_event_times"} when two event times are
       available, or \code{"insufficient_event_times"} otherwise.
-      This indicates slope availability, not statistical validation.
+      This indicates slope availability.
     }
     \item{\code{slope}}{
       The event-based slope, or \code{NA} when unavailable.
